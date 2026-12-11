@@ -435,6 +435,28 @@ typedef struct HsmKeyHashes_t_
     HsmAppKeyHash_t          appKeys[HSM_KEY_HASHES_MAX_APP_KEYS];
 } HsmKeyHashes_t;
 
+#define HSM_ECDSA_P384_MSG_MAX_LEN 512U
+#define HSM_ECDSA_P384_COORD_LEN   48U
+
+#define HSM_ECDSA_P384_RESULT_VALID   0xAAAAAAAAU
+#define HSM_ECDSA_P384_RESULT_INVALID 0x55555555U
+
+/**
+ * @brief
+ * Request/response payload of HsmClient_ecdsaP384Verify(). The layout is
+ * shared with the HSM server over SIPC; keep the two in sync.
+ */
+typedef struct HsmEcdsaP384Verify_t_
+{
+    uint8_t  msg[HSM_ECDSA_P384_MSG_MAX_LEN];   /**< hashed with SHA-384 by the HSM */
+    uint32_t msgLen;
+    uint8_t  pubKeyX[HSM_ECDSA_P384_COORD_LEN]; /**< big-endian affine coordinates */
+    uint8_t  pubKeyY[HSM_ECDSA_P384_COORD_LEN];
+    uint8_t  sigR[HSM_ECDSA_P384_COORD_LEN];    /**< big-endian r and s */
+    uint8_t  sigS[HSM_ECDSA_P384_COORD_LEN];
+    uint32_t result;                            /**< written by the HSM */
+} HsmEcdsaP384Verify_t;
+
     /**
      * @brief
      * This API waits for HSMRT load if requested
@@ -529,6 +551,27 @@ int32_t HsmClient_getVersion(HsmClient_t *HsmClient ,
      */
     int32_t HsmClient_getKeyHashes(HsmClient_t *HsmClient,
                                    HsmKeyHashes_t *keyHashes, uint32_t timeout);
+
+    /**
+     * @brief
+     *  The service issued to HSM Server which hashes req->msg with SHA-384
+     *  and checks the ECDSA P-384 signature against the supplied public key.
+     *  The HSM does not vet the public key; the caller must trust it.
+     *
+     * @param HsmClient         [IN]  Client object which is using this API.
+     * @param req               [IN/OUT] Cache-aligned request; req->result is
+     *                                written by the HSM.
+     * @param timeout           [IN]  amount of time to block waiting for semaphore
+     *                                to be available, in units of system ticks.
+     *
+     * @return
+     * 1. SystemP_SUCCESS only if the HSM reports the signature valid.
+     * 2. SystemP_FAILURE if the signature is invalid, the request gets NACK
+     *    from HSM server or args integrity check fails.
+     * 3. SystemP_TIMEOUT if timeout exception occurs.
+     */
+    int32_t HsmClient_ecdsaP384Verify(HsmClient_t *HsmClient,
+                                      HsmEcdsaP384Verify_t *req, uint32_t timeout);
 
     /**
      * @brief
