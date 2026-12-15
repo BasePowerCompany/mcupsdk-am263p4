@@ -716,6 +716,66 @@ int32_t HsmClient_getKeyHashes(HsmClient_t *HsmClient,
     return status;
 }
 
+int32_t HsmClient_ecdsaP384Verify(HsmClient_t *HsmClient,
+                                  HsmEcdsaP384Verify_t *req, uint32_t timeout)
+{
+    int32_t status;
+    uint16_t crcArgs;
+    HsmEcdsaP384Verify_t *resp;
+
+    /* A stale value must never read back as an accept */
+    req->result = HSM_ECDSA_P384_RESULT_INVALID;
+
+    /* populate the send message structure */
+    HsmClient->ReqMsg.destClientId = HSM_CLIENT_ID_1;
+    HsmClient->ReqMsg.srcClientId  = HsmClient->ClientId;
+
+    /* Always expect acknowledgement from HSM server */
+    HsmClient->ReqMsg.flags   = HSM_FLAG_AOP;
+    HsmClient->ReqMsg.serType = HSM_MSG_ECDSA_P384_VERIFY;
+
+    HsmClient->ReqMsg.crcArgs = crc16_ccit((uint8_t *)req, sizeof(HsmEcdsaP384Verify_t));
+
+    HsmClient->ReqMsg.args = (void *)(uintptr_t)SOC_virtToPhy(req);
+
+    /* Write back and invalidate the cache before passing the buffer to HSM */
+    CacheP_wbInv(req, GET_CACHE_ALIGNED_SIZE(sizeof(HsmEcdsaP384Verify_t)), CacheP_TYPE_ALL);
+
+    status = HsmClient_SendAndRecv(HsmClient, timeout);
+    if (status == SystemP_SUCCESS)
+    {
+        if (HsmClient->RespFlag == HSM_FLAG_NACK)
+        {
+            status = SystemP_FAILURE;
+        }
+        else
+        {
+            HsmClient->RespMsg.args = (void*)SOC_phyToVirt((uint64_t)HsmClient->RespMsg.args);
+            resp = (HsmEcdsaP384Verify_t *)HsmClient->RespMsg.args;
+
+            crcArgs = crc16_ccit((uint8_t *)HsmClient->RespMsg.args, sizeof(HsmEcdsaP384Verify_t));
+            if ((resp == req) && (crcArgs == HsmClient->RespMsg.crcArgs) &&
+                (resp->result == HSM_ECDSA_P384_RESULT_VALID))
+            {
+                status = SystemP_SUCCESS;
+            }
+            else
+            {
+                status = SystemP_FAILURE;
+            }
+        }
+    }
+    else if (status == SystemP_FAILURE)
+    {
+        status = SystemP_FAILURE;
+    }
+    else
+    {
+        status = SystemP_TIMEOUT;
+    }
+    return status;
+}
+
 int32_t HsmClient_openDbgFirewall(HsmClient_t *HsmClient,
                                   uint8_t *cert,
                                   uint32_t cert_size,

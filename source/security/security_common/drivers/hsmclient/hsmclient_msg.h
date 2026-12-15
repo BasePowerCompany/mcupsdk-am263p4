@@ -111,6 +111,8 @@ extern "C"
 #define HSM_MSG_FLASH_BANK_COPY                  (0x9059)
 /** @brief Get customer HRoT SMPK and BMPK public key hashes from secmgr*/
 #define HSM_MSG_GET_KEY_HASHES                   (0x905A)
+/** @brief Verify an ECDSA P-384 / SHA-384 signature over a caller-supplied message */
+#define HSM_MSG_ECDSA_P384_VERIFY                (0x905B)
 
 /* message flags */
 
